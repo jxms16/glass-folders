@@ -26,7 +26,8 @@ api.onInit((info) => {
   r.style.setProperty('--z', (info.size || 132) / 132);
   r.classList.toggle('neutral', info.hue < 0);
   r.className = r.className.replace(/\bsty-\S+/g, '').trim(); r.classList.add('sty-' + (info.style || 'glass'));
-  r.classList.toggle('solid', !info.acrylic);
+  r.classList.toggle('solid', !info.acrylic && !info.noBg);
+  r.classList.toggle('nobg', !!info.noBg);
   if (!st.cols.length) resetCols(); else renderCols();
 });
 api.onState(({ open }) => {

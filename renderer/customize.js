@@ -44,6 +44,7 @@ function paint(s) {
     b.onclick = async () => paint(await api.set({ style: k }));
     sy.appendChild(b);
   });
+  $('#nobg').checked = !!s.noBg;
   $('#snap').checked = s.snap;
 }
 
@@ -53,6 +54,7 @@ $('#size').addEventListener('input', (e) => {
   sizeTimer = setTimeout(async () => paint(await api.set({ size: v })), 16);
 });
 $('#size').addEventListener('change', async (e) => { clearTimeout(sizeTimer); paint(await api.set({ size: +e.target.value, commit: true })); });
+$('#nobg').addEventListener('change', async (e) => paint(await api.set({ noBg: e.target.checked })));
 $('#snap').addEventListener('change', async (e) => paint(await api.snap(e.target.checked)));
 $('#sizeall').onclick = async () => paint(await api.sizeAll());
 $('#arrange').onclick = async () => paint(await api.arrange());

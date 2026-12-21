@@ -4,7 +4,8 @@ html.neutral { --s: 6%; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; color: var(--ink);
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default; }
 #win {
-  position: absolute; inset: 0; padding: 0 18px 18px; display: flex; flex-direction: column; gap: 14px;
+  position: absolute; inset: 0; padding: 0 18px 18px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+
   background:
     radial-gradient(120% 90% at 0% 0%, hsla(var(--h) var(--s) 78% / .30), transparent 55%),
     radial-gradient(100% 80% at 100% 100%, hsla(var(--h) var(--s) 55% / .22), transparent 60%),
@@ -12,7 +13,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: transparen
   box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.14);
 }
 html.solid #win { background: radial-gradient(120% 90% at 0% 0%, hsla(var(--h) var(--s) 60% / .40), transparent 55%), linear-gradient(160deg, #27304a, #141a2b); }
-#bar { display: flex; align-items: center; height: 52px; margin: 0 -18px; padding: 0 12px 0 18px; -webkit-app-region: drag;
+#win > section { flex: none; }
+#bar { flex: none; display: flex; align-items: center; height: 52px; margin: 0 -18px; padding: 0 12px 0 18px; -webkit-app-region: drag;
   border-bottom: 1px solid rgba(255,255,255,.12); background: linear-gradient(180deg, rgba(255,255,255,.10), transparent); }
 #title { flex: 1; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #close { -webkit-app-region: no-drag; width: 32px; height: 32px; border: 0; border-radius: 9px; background: transparent; cursor: pointer; display: grid; place-items: center; }

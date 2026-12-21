@@ -14,7 +14,7 @@ const GRID = 156;                    // paso de la cuadrícula
 const GRID_PAD = 32;                 // margen de la cuadrícula respecto al área de trabajo
 const PANEL = { w: 260, h: 460 };    // una columna de ancho; crece hacia la derecha
 const ANIM_MS = 260;
-const STYLES = [['Cristal', 'glass'], ['Plano', 'flat'], ['Contorno', 'outline'], ['Tarjeta', 'card']];
+const STYLES = [['Cristal', 'glass'], ['Clásica', 'classic'], ['Contorno', 'outline']];
 const SYSTEM = 'system';             // hue especial: color de énfasis de Windows
 const HUES = [
   ['Azul', 212], ['Turquesa', 182], ['Verde', 146], ['Naranja', 28],
@@ -183,9 +183,13 @@ function createTile(t) {
     x: Math.round(t.x), y: Math.round(t.y), width: sizeOf(t), height: sizeOf(t),
     frame: false, show: false, resizable: false, maximizable: false,
     minimizable: false, fullscreenable: false, skipTaskbar: true,
-    hasShadow: true,
-    backgroundColor: hasAcrylic() ? '#00000000' : '#e61a2030',
-    ...(hasAcrylic() ? { backgroundMaterial: 'acrylic' } : {}),
+    ...(t.noBg
+      ? { transparent: true, hasShadow: false, backgroundColor: '#00000000' }
+      : {
+        hasShadow: true,
+        backgroundColor: hasAcrylic() ? '#00000000' : '#e61a2030',
+        ...(hasAcrylic() ? { backgroundMaterial: 'acrylic' } : {}),
+      }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -206,14 +210,14 @@ function createTile(t) {
   win.on('close', (e) => { if (!quitting && !rec.removing) { e.preventDefault(); collapse(rec); } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.on('closed', () => { clearInterval(rec.timer); stopWatch(rec); byWebContents.delete(wcId); tiles.delete(t.id); });
+  win.on('closed', () => { clearInterval(rec.timer); stopWatch(rec); byWebContents.delete(wcId); if (tiles.get(t.id) === rec) tiles.delete(t.id); });
   return rec;
 }
 
 function tileCfg(id) { return cfg.tiles.find((t) => t.id === id); }
 function tileInfo(t) {
   const c = colorOf(t);
-  return { id: t.id, name: t.name, hue: c.hue, sat: c.sat, size: sizeOf(t), style: styleOf(t), path: t.path, acrylic: hasAcrylic() };
+  return { id: t.id, name: t.name, hue: c.hue, sat: c.sat, size: sizeOf(t), style: styleOf(t), noBg: !!t.noBg, path: t.path, acrylic: hasAcrylic() && !t.noBg };
 }
 function sendInit(rec) {
   const t = tileCfg(rec.id);
@@ -590,7 +594,7 @@ function customState() {
   const t = tileCfg(customId); if (!t) return null;
   const c = colorOf(t);
   return {
-    id: t.id, name: t.name, hue: t.hue, hueNow: c.hue, satNow: c.sat, size: sizeOf(t), style: styleOf(t), styles: STYLES, snap: !!cfg.snapGrid,
+    id: t.id, name: t.name, hue: t.hue, hueNow: c.hue, satNow: c.sat, size: sizeOf(t), style: styleOf(t), styles: STYLES, noBg: !!t.noBg, snap: !!cfg.snapGrid,
     accent: accentInfo().hex, hues: HUES, system: SYSTEM, min: SIZE_MIN, max: SIZE_MAX, base: TILE, acrylic: hasAcrylic(),
   };
 }
@@ -602,7 +606,7 @@ function openCustomize(id) {
   if (customWin && !customWin.isDestroyed()) { refreshCustomize(); customWin.show(); customWin.focus(); return; }
   const wa = screen.getPrimaryDisplay().workArea;
   customWin = new BrowserWindow({
-    width: 340, height: 500, x: wa.x + Math.round((wa.width - 340) / 2), y: wa.y + Math.round((wa.height - 500) / 2),
+    width: 340, height: Math.min(700, wa.height - 40), x: wa.x + Math.round((wa.width - 340) / 2), y: wa.y + Math.max(10, Math.round((wa.height - Math.min(700, wa.height - 40)) / 2)),
     frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: false,
     title: 'Personalizar carpeta', hasShadow: true,
     backgroundColor: hasAcrylic() ? '#00000000' : '#e61a2030',
@@ -625,6 +629,17 @@ ipcMain.handle('custom:set', (e, patch) => {
   if (!t) return null;
   if (patch.hue !== undefined) {
     if (patch.hue === SYSTEM || HUES.some(([, h]) => h === patch.hue)) { t.hue = patch.hue; saveCfg(); }
+  }
+  if (patch.noBg !== undefined && !!patch.noBg !== !!t.noBg) {
+    t.noBg = !!patch.noBg; saveCfg();
+    if (rec && !rec.win.isDestroyed()) {      // el tipo de ventana se decide al crearla: se recrea
+      if (rec.expanded && rec.origin) { t.x = rec.origin.x; t.y = rec.origin.y; }
+      else { const b = rec.win.getBounds(); t.x = b.x; t.y = b.y; }
+      rec.removing = true; stopWatch(rec); rec.win.destroy();
+      createTile(t);
+    }
+    saveCfg();
+    return customState();
   }
   if (patch.style !== undefined && STYLES.some(([, k]) => k === patch.style)) { t.style = patch.style; saveCfg(); }
   if (patch.size !== undefined) {
