@@ -212,3 +212,26 @@ body.open #panel { opacity: 1; pointer-events: auto; transform: none; transition
 body.dragging:not(.open) #dropzone { opacity: 1; }
 body.pulse #glass { animation: pulse .5s var(--ease); }
 @keyframes pulse { 0% { filter: brightness(1.5); } 100% { filter: none; } }
+
+/* ===== estilos de icono ===== */
+/* Plano: carpeta sólida del color de Windows */
+html.sty-flat .back { background: hsl(var(--h) var(--s) 42%); box-shadow: none; }
+html.sty-flat .back::before { background: hsl(var(--h) var(--s) 42%); box-shadow: none; }
+html.sty-flat .front { background: hsl(var(--h) var(--s) 56%); box-shadow: 0 6px 10px -6px rgba(0, 0, 0, .5); backdrop-filter: none; }
+html.sty-flat .shine { display: none; }
+html.sty-flat .rf .b, html.sty-flat .rf .t { background: hsl(var(--h) var(--s) 42%); box-shadow: none; }
+html.sty-flat .rf .f { background: hsl(var(--h) var(--s) 56%); box-shadow: none; }
+/* Contorno: solo líneas */
+html.sty-outline .back, html.sty-outline .back::before { background: transparent; box-shadow: none; border: 2px solid hsl(var(--h) var(--s) 75%); }
+html.sty-outline .back::before { border-bottom: 0; top: -8px; }
+html.sty-outline .front { background: hsla(var(--h) var(--s) 70% / .14); border: 2px solid hsl(var(--h) var(--s) 82%); box-shadow: none; backdrop-filter: none; }
+html.sty-outline .shine { display: none; }
+html.sty-outline .rf .b, html.sty-outline .rf .t, html.sty-outline .rf .f { background: transparent; box-shadow: none; border: 1.5px solid hsl(var(--h) var(--s) 80%); }
+/* Tarjeta: icono tipo app, cuadrado redondeado con degradado */
+html.sty-card .folder { width: 72px; height: 72px; margin-top: 20px; }
+html.sty-card .back { inset: 0; border-radius: 20px; background: linear-gradient(145deg, hsl(var(--h) var(--s) 66%), hsl(var(--h) var(--s) 40%)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 14px -6px rgba(0, 0, 0, .5); }
+html.sty-card .back::before { display: none; }
+html.sty-card .front { left: 18px; right: 18px; bottom: 18px; height: 30px; border-radius: 6px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 4px rgba(0, 0, 0, .3); backdrop-filter: none; }
+html.sty-card .front::before { content: ""; position: absolute; left: 0; top: 0; width: 13px; height: 5px; background: rgba(255, 255, 255, .92); border-radius: 3px 3px 0 0; transform: translateY(-5px); }
+html.sty-card .shine { display: none; }
+html.sty-card .peeks { display: none; }

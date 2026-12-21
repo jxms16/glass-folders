@@ -37,6 +37,13 @@ function paint(s) {
     b.onclick = async () => paint(await api.set({ size: v, commit: true }));
     pr.appendChild(b);
   });
+  const sy = $('#styles'); sy.replaceChildren();
+  s.styles.forEach(([label, k]) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (s.style === k ? ' on' : ''); b.textContent = label;
+    b.onclick = async () => paint(await api.set({ style: k }));
+    sy.appendChild(b);
+  });
   $('#snap').checked = s.snap;
 }
 
@@ -47,6 +54,7 @@ $('#size').addEventListener('input', (e) => {
 });
 $('#size').addEventListener('change', async (e) => { clearTimeout(sizeTimer); paint(await api.set({ size: +e.target.value, commit: true })); });
 $('#snap').addEventListener('change', async (e) => paint(await api.snap(e.target.checked)));
+$('#sizeall').onclick = async () => paint(await api.sizeAll());
 $('#arrange').onclick = async () => paint(await api.arrange());
 $('#close').onclick = () => api.close();
 addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });

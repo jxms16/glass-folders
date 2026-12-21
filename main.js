@@ -14,6 +14,7 @@ const GRID = 156;                    // paso de la cuadrícula
 const GRID_PAD = 32;                 // margen de la cuadrícula respecto al área de trabajo
 const PANEL = { w: 260, h: 460 };    // una columna de ancho; crece hacia la derecha
 const ANIM_MS = 260;
+const STYLES = [['Cristal', 'glass'], ['Plano', 'flat'], ['Contorno', 'outline'], ['Tarjeta', 'card']];
 const SYSTEM = 'system';             // hue especial: color de énfasis de Windows
 const HUES = [
   ['Azul', 212], ['Turquesa', 182], ['Verde', 146], ['Naranja', 28],
@@ -57,6 +58,7 @@ function loadCfg() {
   try {
     const raw = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
     if (Array.isArray(raw.tiles)) cfg = { alwaysOnTop: false, ...raw };
+    if (!cfg.colorMigrated) { for (const t of cfg.tiles) t.hue = SYSTEM; cfg.colorMigrated = true; saveCfg(); } // todas siguen el color de Windows
     return true;
   } catch { return false; }
 }
@@ -73,6 +75,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => 1 - Math.pow(1 - t, 4);
 
+const styleOf = (t) => (STYLES.some(([, k]) => k === t.style) ? t.style : 'glass');
 const sizeOf = (t) => clamp(Math.round(Number(t && t.size) || TILE), SIZE_MIN, SIZE_MAX);
 
 // color de énfasis de Windows -> { h, s, hex }
@@ -210,7 +213,7 @@ function createTile(t) {
 function tileCfg(id) { return cfg.tiles.find((t) => t.id === id); }
 function tileInfo(t) {
   const c = colorOf(t);
-  return { id: t.id, name: t.name, hue: c.hue, sat: c.sat, size: sizeOf(t), path: t.path, acrylic: hasAcrylic() };
+  return { id: t.id, name: t.name, hue: c.hue, sat: c.sat, size: sizeOf(t), style: styleOf(t), path: t.path, acrylic: hasAcrylic() };
 }
 function sendInit(rec) {
   const t = tileCfg(rec.id);
@@ -587,7 +590,7 @@ function customState() {
   const t = tileCfg(customId); if (!t) return null;
   const c = colorOf(t);
   return {
-    id: t.id, name: t.name, hue: t.hue, hueNow: c.hue, satNow: c.sat, size: sizeOf(t), snap: !!cfg.snapGrid,
+    id: t.id, name: t.name, hue: t.hue, hueNow: c.hue, satNow: c.sat, size: sizeOf(t), style: styleOf(t), styles: STYLES, snap: !!cfg.snapGrid,
     accent: accentInfo().hex, hues: HUES, system: SYSTEM, min: SIZE_MIN, max: SIZE_MAX, base: TILE, acrylic: hasAcrylic(),
   };
 }
@@ -623,14 +626,10 @@ ipcMain.handle('custom:set', (e, patch) => {
   if (patch.hue !== undefined) {
     if (patch.hue === SYSTEM || HUES.some(([, h]) => h === patch.hue)) { t.hue = patch.hue; saveCfg(); }
   }
+  if (patch.style !== undefined && STYLES.some(([, k]) => k === patch.style)) { t.style = patch.style; saveCfg(); }
   if (patch.size !== undefined) {
-    t.size = clamp(Math.round(Number(patch.size) || TILE), SIZE_MIN, SIZE_MAX); saveCfg();
-    if (rec && !rec.expanded && !rec.win.isDestroyed()) {
-      clearInterval(rec.timer); rec.animating = false;
-      const b = rec.win.getBounds(); const s = sizeOf(t);
-      rec.win.setBounds({ x: b.x, y: b.y, width: s, height: s });
-      if (patch.commit && cfg.snapGrid) snapTile(rec);
-    }
+    applySize(t, patch.size);
+    if (patch.commit && cfg.snapGrid && rec && !rec.expanded && !rec.win.isDestroyed()) snapTile(rec);
   }
   if (rec) sendInit(rec);
   return customState();
@@ -638,6 +637,22 @@ ipcMain.handle('custom:set', (e, patch) => {
 ipcMain.handle('custom:snap', (e, on) => {
   if (!fromCustom(e)) return null;
   cfg.snapGrid = !!on; saveCfg();
+  if (cfg.snapGrid) arrangeAll();
+  return customState();
+});
+function applySize(t, size) {
+  t.size = clamp(Math.round(Number(size) || TILE), SIZE_MIN, SIZE_MAX); saveCfg();
+  const rec = tiles.get(t.id);
+  if (rec && !rec.expanded && !rec.win.isDestroyed()) {
+    clearInterval(rec.timer); rec.animating = false;
+    const b = rec.win.getBounds(); const s = sizeOf(t);
+    rec.win.setBounds({ x: b.x, y: b.y, width: s, height: s });
+  }
+}
+ipcMain.handle('custom:sizeall', (e) => {
+  if (!fromCustom(e)) return null;
+  const cur = tileCfg(customId); if (!cur) return null;
+  for (const t of cfg.tiles) { applySize(t, sizeOf(cur)); const r = tiles.get(t.id); if (r) sendInit(r); }
   if (cfg.snapGrid) arrangeAll();
   return customState();
 });

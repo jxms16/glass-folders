@@ -12,7 +12,8 @@ Cada carpeta es una ficha de cristal que se expande en columnas hacia la derecha
 - Visibles solo en el escritorio (se ocultan al usar otras ventanas). Atajo `Ctrl+Alt+D` para mostrar/ocultar.
 - Personalización por carpeta (clic derecho → **Personalizar…**): color, tamaño y cuadrícula.
   - **Color de Windows**: toma el color de énfasis del sistema y lo sigue si cambia. También hay colores fijos.
-  - **Tamaño**: deslizador (84–240 px) y atajos Pequeña / Mediana / Grande / Enorme.
+  - **Estilo de icono**: Cristal, Plano, Contorno o Tarjeta.
+  - **Tamaño**: deslizador (84–240 px), atajos Pequeña / Mediana / Grande / Enorme y botón para aplicarlo a todas.
   - **Seguir cuadrícula**: al soltar una carpeta se ajusta al hueco libre más cercano; el botón *Ordenar todas* las alinea de una vez.
 - Icono en la bandeja del sistema: añadir carpetas, iniciar con Windows.
 
