@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'self'; script-src 'self'">
+<title>Glass Folder</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="glass">
+    <!-- ficha cerrada -->
+    <section id="tile">
+      <div class="folder">
+        <div class="back"></div>
+        <div class="peeks" id="peeks"></div>
+        <div class="front"><span class="shine"></span></div>
+        <span class="badge" id="badge"></span>
+      </div>
+      <div class="label" id="label">Carpeta</div>
+      <input id="rename" class="label-input" maxlength="40" spellcheck="false" hidden>
+    </section>
+
+    <!-- panel expandido: columnas hacia la derecha -->
+    <section id="panel">
+      <header id="bar">
+        <div id="ptitle">Carpeta</div>
+        <button id="explorer" class="icon-btn" title="Abrir en el Explorador">
+          <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>
+        </button>
+        <button id="close" class="icon-btn" title="Cerrar (Esc)">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <main id="cols"></main>
+    </section>
+    <div id="dropzone"><div>Suelta para copiar</div></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

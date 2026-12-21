@@ -1,0 +1,24 @@
+{
+  "name": "glass-folders",
+  "productName": "Glass Folders",
+  "version": "1.0.0",
+  "description": "Carpetas dinámicas de cristal para el escritorio",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "koffi": "^2.9.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "local.glassfolders",
+    "productName": "Glass Folders",
+    "files": ["main.js", "preload.js", "renderer/**", "assets/**"],
+    "win": { "target": "portable", "icon": "assets/icon.png" }
+  }
+}
