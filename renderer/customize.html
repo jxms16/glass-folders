@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>Personalizar carpeta</title>
+<link rel="stylesheet" href="customize.css">
+</head>
+<body>
+  <div id="win">
+    <header id="bar">
+      <div id="title">Personalizar</div>
+      <button id="close" title="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <section>
+      <h3>Color</h3>
+      <div id="swatches"></div>
+      <p class="hint" id="colorhint"></p>
+    </section>
+
+    <section>
+      <h3>Tamaño <output id="sizeval"></output></h3>
+      <input id="size" type="range" step="2">
+      <div class="presets" id="presets"></div>
+    </section>
+
+    <section>
+      <h3>Cuadrícula</h3>
+      <label class="switch">
+        <span>Seguir cuadrícula<small>Al soltar una carpeta, se ajusta al hueco más cercano</small></span>
+        <input id="snap" type="checkbox"><i></i>
+      </label>
+      <button id="arrange" class="btn">Ordenar todas en la cuadrícula</button>
+    </section>
+  </div>
+  <script src="customize.js"></script>
+</body>
+</html>

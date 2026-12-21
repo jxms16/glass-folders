@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, screen, nativeImage, globalShortcut,
+  app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, screen, nativeImage, globalShortcut, systemPreferences,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -8,9 +8,13 @@ const os = require('os');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
-const TILE = 132;                    // lado de la ficha cerrada
+const TILE = 132;                    // lado base de la ficha cerrada
+const SIZE_MIN = 84, SIZE_MAX = 240; // tamaño personalizable por carpeta
+const GRID = 156;                    // paso de la cuadrícula
+const GRID_PAD = 32;                 // margen de la cuadrícula respecto al área de trabajo
 const PANEL = { w: 260, h: 460 };    // una columna de ancho; crece hacia la derecha
 const ANIM_MS = 260;
+const SYSTEM = 'system';             // hue especial: color de énfasis de Windows
 const HUES = [
   ['Azul', 212], ['Turquesa', 182], ['Verde', 146], ['Naranja', 28],
   ['Rosa', 332], ['Violeta', 268], ['Gris', -1],
@@ -69,15 +73,84 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => 1 - Math.pow(1 - t, 4);
 
+const sizeOf = (t) => clamp(Math.round(Number(t && t.size) || TILE), SIZE_MIN, SIZE_MAX);
+
+// color de énfasis de Windows -> { h, s, hex }
+function accentInfo() {
+  try {
+    const hex = systemPreferences.getAccentColor();           // 'rrggbbaa'
+    const r = parseInt(hex.slice(0, 2), 16) / 255, g = parseInt(hex.slice(2, 4), 16) / 255, b = parseInt(hex.slice(4, 6), 16) / 255;
+    if ([r, g, b].some(Number.isNaN)) throw new Error('accent');
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    let h = 0;
+    if (d) {
+      if (max === r) h = ((g - b) / d) % 6; else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h = Math.round(((h * 60) + 360) % 360);
+    }
+    const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    return { h, s: sat, hex: '#' + hex.slice(0, 6) };
+  } catch { return { h: 212, s: 0.85, hex: '#4a9cff' }; }
+}
+// tono y saturación que usa el CSS para una ficha
+function colorOf(t) {
+  if (t.hue === SYSTEM) {
+    const a = accentInfo();
+    if (a.s < 0.08) return { hue: -1, sat: 6 };
+    return { hue: a.h, sat: clamp(Math.round(a.s * 100), 40, 95) };
+  }
+  return { hue: Number.isFinite(t.hue) ? t.hue : 212, sat: 85 };
+}
+
+// posición libre de la cuadrícula más cercana a `want`; `placed` limita los obstáculos a esas fichas
+function gridPos(rec, want, placed) {
+  const t = tileCfg(rec.id); const s = sizeOf(t);
+  const wa = screen.getDisplayNearestPoint({ x: Math.round(want.x + s / 2), y: Math.round(want.y + s / 2) }).workArea;
+  const ox = wa.x + GRID_PAD, oy = wa.y + GRID_PAD;
+  const others = cfg.tiles.filter((o) => o.id !== t.id && tiles.has(o.id) && (!placed || placed.has(o.id)))
+    .map((o) => ({ x: o.x, y: o.y, s: sizeOf(o) }));
+  let best = null; let bd = Infinity;
+  for (let x = ox; x + s <= wa.x + wa.width; x += GRID) {
+    for (let y = oy; y + s <= wa.y + wa.height; y += GRID) {
+      if (others.some((o) => x < o.x + o.s + 8 && o.x < x + s + 8 && y < o.y + o.s + 8 && o.y < y + s + 8)) continue;
+      const d = (x - want.x) ** 2 + (y - want.y) ** 2;
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+  }
+  return best || { x: Math.round(want.x), y: Math.round(want.y) };
+}
+function snapTile(rec) {
+  const t = tileCfg(rec.id);
+  if (!t || rec.expanded || rec.win.isDestroyed()) return;
+  const b = rec.win.getBounds();
+  const p = gridPos(rec, { x: b.x, y: b.y });
+  t.x = p.x; t.y = p.y; saveCfg();
+  animate(rec, { x: p.x, y: p.y, width: sizeOf(t), height: sizeOf(t) }, 200);
+}
+function arrangeAll() {
+  const recs = liveTiles().filter((r) => !r.expanded && tileCfg(r.id));
+  recs.sort((a, b) => {
+    const A = tileCfg(a.id), B = tileCfg(b.id);
+    return (Math.round(A.x / GRID) - Math.round(B.x / GRID)) || (A.y - B.y);
+  });
+  const placed = new Set();
+  for (const r of recs) {
+    const t = tileCfg(r.id);
+    const p = gridPos(r, { x: t.x, y: t.y }, placed);
+    t.x = p.x; t.y = p.y; placed.add(t.id);
+    animate(r, { x: p.x, y: p.y, width: sizeOf(t), height: sizeOf(t) }, 240);
+  }
+  saveCfg();
+}
+
 function freeSlot() {
   const wa = screen.getPrimaryDisplay().workArea;
-  const step = TILE + 24;
+  const step = GRID;
   for (let col = 0; col < 30; col++) {
     for (let row = 0; row < 30; row++) {
-      const x = wa.x + 32 + col * step;
-      const y = wa.y + 32 + row * step;
+      const x = wa.x + GRID_PAD + col * step;
+      const y = wa.y + GRID_PAD + row * step;
       if (y + TILE > wa.y + wa.height) break;
-      const busy = cfg.tiles.some((t) => Math.abs(t.x - x) < TILE && Math.abs(t.y - y) < TILE);
+      const busy = cfg.tiles.some((t) => Math.abs(t.x - x) < Math.max(TILE, sizeOf(t)) && Math.abs(t.y - y) < Math.max(TILE, sizeOf(t)));
       if (!busy) return { x, y };
     }
   }
@@ -104,7 +177,7 @@ async function uniqueName(dir, name) {
 /* ---------- ventanas ---------- */
 function createTile(t) {
   const win = new BrowserWindow({
-    x: Math.round(t.x), y: Math.round(t.y), width: TILE, height: TILE,
+    x: Math.round(t.x), y: Math.round(t.y), width: sizeOf(t), height: sizeOf(t),
     frame: false, show: false, resizable: false, maximizable: false,
     minimizable: false, fullscreenable: false, skipTaskbar: true,
     hasShadow: true,
@@ -135,12 +208,17 @@ function createTile(t) {
 }
 
 function tileCfg(id) { return cfg.tiles.find((t) => t.id === id); }
+function tileInfo(t) {
+  const c = colorOf(t);
+  return { id: t.id, name: t.name, hue: c.hue, sat: c.sat, size: sizeOf(t), path: t.path, acrylic: hasAcrylic() };
+}
 function sendInit(rec) {
   const t = tileCfg(rec.id);
   if (!t || rec.win.isDestroyed()) return;
   rec.win.webContents.send('init', {
-    id: t.id, name: t.name, hue: t.hue, path: t.path, acrylic: hasAcrylic(),
+    ...tileInfo(t),
   });
+  refreshCustomize();
 }
 function recFromEvent(e) { return tiles.get(byWebContents.get(e.sender.id)); }
 
@@ -185,11 +263,13 @@ function collapse(rec) {
   rec.expanded = false;
   stopWatch(rec);
   const b = rec.win.getBounds();
-  const origin = rec.panelMoved ? { x: b.x, y: b.y } : rec.origin;
+  let origin = rec.panelMoved ? { x: b.x, y: b.y } : rec.origin;
   const t = tileCfg(rec.id);
+  if (t && cfg.snapGrid && rec.panelMoved) origin = gridPos(rec, origin);
   if (t) { t.x = origin.x; t.y = origin.y; saveCfg(); }
   rec.win.webContents.send('state', { open: false });
-  animate(rec, { x: origin.x, y: origin.y, width: TILE, height: TILE }).then(() => {
+  const size = sizeOf(t);
+  animate(rec, { x: origin.x, y: origin.y, width: size, height: size }).then(() => {
     if (!rec.win.isDestroyed() && !cfg.alwaysOnTop) rec.win.setAlwaysOnTop(false);
   });
 }
@@ -218,7 +298,7 @@ function watch(rec, dir) {
 /* ---------- IPC ---------- */
 ipcMain.handle('tile:info', (e) => {
   const rec = recFromEvent(e); const t = rec && tileCfg(rec.id);
-  return t ? { id: t.id, name: t.name, hue: t.hue, path: t.path, acrylic: hasAcrylic() } : null;
+  return t ? tileInfo(t) : null;
 });
 
 ipcMain.handle('tile:list', async (e, sub) => {
@@ -425,6 +505,7 @@ ipcMain.on('tile:dragend', (e, moved) => {
   if (r.expanded) { r.panelMoved = true; return; }
   const t = tileCfg(r.id);
   if (t) { t.x = b.x; t.y = b.y; saveCfg(); }
+  if (cfg.snapGrid) snapTile(r);
 });
 
 // arrastrar un archivo del panel hacia fuera (a otra ventana o al escritorio)
@@ -449,10 +530,7 @@ function tileMenu(rec) {
         await ipcNewFolder(rec);
       } },
     { label: 'Cambiar nombre…', click: () => rec.win.webContents.send('rename') },
-    { label: 'Color', submenu: HUES.map(([label, hue]) => ({
-        label, type: 'radio', checked: t.hue === hue,
-        click: () => { t.hue = hue; saveCfg(); sendInit(rec); },
-      })) },
+    { label: 'Personalizar…', click: () => openCustomize(rec.id) },
     { type: 'separator' },
     { label: 'Añadir otra carpeta…', click: addFolderDialog },
     { label: 'Quitar del escritorio', click: () => removeTile(rec.id) },
@@ -503,13 +581,75 @@ ipcMain.on('tile:menuentry', (e, sub, name, isDir) => {
   ]).popup({ window: r.win });
 });
 
+/* ---------- personalización ---------- */
+let customWin = null; let customId = null;
+function customState() {
+  const t = tileCfg(customId); if (!t) return null;
+  const c = colorOf(t);
+  return {
+    id: t.id, name: t.name, hue: t.hue, hueNow: c.hue, satNow: c.sat, size: sizeOf(t), snap: !!cfg.snapGrid,
+    accent: accentInfo().hex, hues: HUES, system: SYSTEM, min: SIZE_MIN, max: SIZE_MAX, base: TILE, acrylic: hasAcrylic(),
+  };
+}
+function refreshCustomize() {
+  if (customWin && !customWin.isDestroyed()) customWin.webContents.send('custom:state', customState());
+}
+function openCustomize(id) {
+  customId = id;
+  if (customWin && !customWin.isDestroyed()) { refreshCustomize(); customWin.show(); customWin.focus(); return; }
+  const wa = screen.getPrimaryDisplay().workArea;
+  customWin = new BrowserWindow({
+    width: 340, height: 500, x: wa.x + Math.round((wa.width - 340) / 2), y: wa.y + Math.round((wa.height - 500) / 2),
+    frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: false,
+    title: 'Personalizar carpeta', hasShadow: true,
+    backgroundColor: hasAcrylic() ? '#00000000' : '#e61a2030',
+    ...(hasAcrylic() ? { backgroundMaterial: 'acrylic' } : {}),
+    webPreferences: { preload: path.join(__dirname, 'preload-customize.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  customWin.setMenuBarVisibility(false);
+  customWin.setAlwaysOnTop(true, 'floating');
+  customWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  customWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  customWin.loadFile(path.join(__dirname, 'renderer', 'customize.html'));
+  customWin.on('closed', () => { customWin = null; customId = null; });
+}
+const fromCustom = (e) => customWin && !customWin.isDestroyed() && e.sender === customWin.webContents;
+ipcMain.handle('custom:get', (e) => (fromCustom(e) ? customState() : null));
+ipcMain.on('custom:close', (e) => { if (fromCustom(e)) customWin.close(); });
+ipcMain.handle('custom:set', (e, patch) => {
+  if (!fromCustom(e) || !patch) return null;
+  const t = tileCfg(customId); const rec = tiles.get(customId);
+  if (!t) return null;
+  if (patch.hue !== undefined) {
+    if (patch.hue === SYSTEM || HUES.some(([, h]) => h === patch.hue)) { t.hue = patch.hue; saveCfg(); }
+  }
+  if (patch.size !== undefined) {
+    t.size = clamp(Math.round(Number(patch.size) || TILE), SIZE_MIN, SIZE_MAX); saveCfg();
+    if (rec && !rec.expanded && !rec.win.isDestroyed()) {
+      clearInterval(rec.timer); rec.animating = false;
+      const b = rec.win.getBounds(); const s = sizeOf(t);
+      rec.win.setBounds({ x: b.x, y: b.y, width: s, height: s });
+      if (patch.commit && cfg.snapGrid) snapTile(rec);
+    }
+  }
+  if (rec) sendInit(rec);
+  return customState();
+});
+ipcMain.handle('custom:snap', (e, on) => {
+  if (!fromCustom(e)) return null;
+  cfg.snapGrid = !!on; saveCfg();
+  if (cfg.snapGrid) arrangeAll();
+  return customState();
+});
+ipcMain.handle('custom:arrange', (e) => { if (!fromCustom(e)) return null; arrangeAll(); return customState(); });
+
 /* ---------- altas y bajas ---------- */
 function addTile(folderPath, extra = {}) {
   const slot = freeSlot();
   const t = {
     id: crypto.randomUUID(), path: folderPath,
     name: path.basename(folderPath) || folderPath,
-    hue: HUES[cfg.tiles.length % (HUES.length - 1)][1],
+    hue: SYSTEM,
     x: slot.x, y: slot.y, ...extra,
   };
   cfg.tiles.push(t); saveCfg();
@@ -525,6 +665,7 @@ function removeTile(id) {
   const rec = tiles.get(id);
   cfg.tiles = cfg.tiles.filter((t) => t.id !== id); saveCfg();
   if (rec) { rec.removing = true; stopWatch(rec); rec.win.destroy(); }
+  if (customId === id && customWin && !customWin.isDestroyed()) customWin.close();
 }
 
 /* ---------- visibles solo en el escritorio ---------- */
@@ -580,8 +721,9 @@ function reconcile() {
     if (want && !r.fading && !r.win.isVisible()) { log('reponer ficha', r.id); fadeTo(r, 1); }
     if (want && !r.expanded && !r.animating) {
       const t = tileCfg(r.id); const b = r.win.getBounds();
-      if (t && (b.width !== TILE || b.height !== TILE || b.x !== Math.round(t.x) || b.y !== Math.round(t.y)) && !r.dragBase) {
-        log('recolocar ficha', t.name, b); r.win.setBounds({ x: Math.round(t.x), y: Math.round(t.y), width: TILE, height: TILE });
+      const sz = sizeOf(t);
+      if (t && (b.width !== sz || b.height !== sz || b.x !== Math.round(t.x) || b.y !== Math.round(t.y)) && !r.dragBase) {
+        log('recolocar ficha', t.name, b); r.win.setBounds({ x: Math.round(t.x), y: Math.round(t.y), width: sz, height: sz });
       }
     }
   }
@@ -671,7 +813,7 @@ app.whenReady().then(() => {
   const existed = loadCfg();
   if (!existed || cfg.tiles.length === 0) {
     cfg.tiles = [];
-    for (const [key, hue] of [['documents', 212], ['downloads', 146], ['pictures', 332]]) {
+    for (const [key, hue] of [['documents', SYSTEM], ['downloads', SYSTEM], ['pictures', SYSTEM]]) {
       try {
         const p = app.getPath(key);
         if (fs.existsSync(p)) {
@@ -685,6 +827,9 @@ app.whenReady().then(() => {
   for (const t of cfg.tiles) if (fs.existsSync(t.path)) createTile(t);
   initDesktopWatch();
   buildTray();
+  try {
+    systemPreferences.on('accent-color-changed', () => { for (const r of liveTiles()) { const t = tileCfg(r.id); if (t && t.hue === SYSTEM) sendInit(r); } refreshCustomize(); });
+  } catch {}
   setInterval(pollForeground, 300);
   globalShortcut.register('Control+Alt+D', toggleAll);
 });

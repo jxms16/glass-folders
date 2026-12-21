@@ -10,7 +10,11 @@ Cada carpeta es una ficha de cristal que se expande en columnas hacia la derecha
 - Arrastrar y soltar para copiar o mover (dentro de la misma ficha se mueve).
 - Iconos reales de accesos directos `.lnk` y `.url`.
 - Visibles solo en el escritorio (se ocultan al usar otras ventanas). Atajo `Ctrl+Alt+D` para mostrar/ocultar.
-- Icono en la bandeja del sistema: añadir carpetas, color, iniciar con Windows.
+- Personalización por carpeta (clic derecho → **Personalizar…**): color, tamaño y cuadrícula.
+  - **Color de Windows**: toma el color de énfasis del sistema y lo sigue si cambia. También hay colores fijos.
+  - **Tamaño**: deslizador (84–240 px) y atajos Pequeña / Mediana / Grande / Enorme.
+  - **Seguir cuadrícula**: al soltar una carpeta se ajusta al hueco libre más cercano; el botón *Ordenar todas* las alinea de una vez.
+- Icono en la bandeja del sistema: añadir carpetas, iniciar con Windows.
 
 ## Uso (Windows)
 Requiere [Node.js](https://nodejs.org).

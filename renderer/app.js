@@ -22,6 +22,8 @@ api.onInit((info) => {
   $('#ptitle').textContent = info.name;
   const r = document.documentElement;
   r.style.setProperty('--h', info.hue < 0 ? 215 : info.hue);
+  if (info.hue < 0) r.style.removeProperty('--s'); else r.style.setProperty('--s', (info.sat || 85) + '%');
+  r.style.setProperty('--z', (info.size || 132) / 132);
   r.classList.toggle('neutral', info.hue < 0);
   r.classList.toggle('solid', !info.acrylic);
   if (!st.cols.length) resetCols(); else renderCols();

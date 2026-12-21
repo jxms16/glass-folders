@@ -18,7 +18,7 @@
   "build": {
     "appId": "local.glassfolders",
     "productName": "Glass Folders",
-    "files": ["main.js", "preload.js", "renderer/**", "assets/**"],
+    "files": ["main.js", "preload.js", "preload-customize.js", "renderer/**", "assets/**"],
     "win": { "target": "portable", "icon": "assets/icon.png" }
   }
 }
